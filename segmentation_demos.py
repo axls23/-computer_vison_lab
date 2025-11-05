@@ -1,20 +1,33 @@
+import os
 import cv2
+import matplotlib
+
+# Switch to Agg when no GUI (Linux/WSL/headless)
+if not os.environ.get("DISPLAY") and os.name != "nt":
+    matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-def thresholding_demo(image_path='image.jpeg'):
+# Centralized paths and settings (edit here)
+IMG_THRESH = 'seg_thresh_input.jpg'
+IMG_GRAY = 'seg_gray_input.jpg'
+IMG_CANNY = 'seg_canny_input.jpg'
+SAVE_FIGS_WHEN_HEADLESS = True
+
+
+def thresholding_demo(image_path=IMG_THRESH):
     image = cv2.imread(image_path)
     if image is None:
         raise IOError(f"Image not found: {image_path}")
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     _, binary = cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)
-    cv2.imshow("Original Image", image)
-    cv2.imshow("Binary Threshold", binary)
-    cv2.waitKey(0)
-    cv2.destroyAllWindows()
+    # Show or save
+    title = "Binary Threshold"
+    _show_or_save([image[:, :, ::-1], binary], ["Original", title], out_name="thresholding_demo.png")
 
 
-def thresholding_types_demo(image_path=r'E:/JAIN/CVIP/grayscale/cat.jpg'):
+def thresholding_types_demo(image_path=IMG_GRAY):
     img = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
     if img is None:
         raise IOError(f"Image not found: {image_path}")
@@ -25,38 +38,28 @@ def thresholding_types_demo(image_path=r'E:/JAIN/CVIP/grayscale/cat.jpg'):
     _, th5 = cv2.threshold(img, 50, 255, cv2.THRESH_TOZERO_INV)
     titles = ['Original', 'Binary', 'Binary_INV', 'Trunc', 'ToZero', 'ToZero_INV']
     images = [img, th1, th2, th3, th4, th5]
-    for i in range(6):
-        plt.subplot(2, 3, i+1)
-        plt.imshow(images[i], cmap='gray')
-        plt.title(titles[i])
-        plt.axis('off')
-    plt.tight_layout()
-    plt.show()
+    _show_or_save(images, titles, cols=3, out_name="thresholding_types_demo.png", cmap='gray')
 
 
-def otsu_threshold_demo(image_path=r'E:/JAIN/CVIP/grayscale/cat.jpg'):
+def otsu_threshold_demo(image_path=IMG_GRAY):
     img = cv2.imread(image_path, 0)
     if img is None:
         raise IOError(f"Image not found: {image_path}")
-    _, otsu_thresh = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    plt.imshow(otsu_thresh, cmap='gray')
-    plt.title('Otsu Thresholding')
-    plt.axis('off')
-    plt.show()
+    val, otsu_thresh = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    print("Otsu optimal threshold:", val)
+    _show_or_save([otsu_thresh], ["Otsu's Binary"], out_name="otsu_threshold_demo.png", cmap='gray')
 
 
-def otsu_optimal_value_demo(image_path=r'E:/JAIN/CVIP/grayscale/cat.jpg'):
+def otsu_optimal_value_demo(image_path=IMG_GRAY):
     img = cv2.imread(image_path, 0)
     if img is None:
         raise IOError(f"Image not found: {image_path}")
     val, otsu = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     print("Optimal Threshold value:", val)
-    plt.subplot(1,2,1), plt.imshow(img, cmap='gray'), plt.title('Original')
-    plt.subplot(1,2,2), plt.imshow(otsu, cmap='gray'), plt.title('Otsu Thresholded')
-    plt.show()
+    _show_or_save([img, otsu], ["Original", "Otsu Thresholded"], cols=2, out_name="otsu_optimal_value_demo.png", cmap='gray')
 
 
-def canny_hough_demo(image_path='image.jpeg'):
+def canny_hough_demo(image_path=IMG_CANNY):
     img = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
     if img is None:
         raise IOError(f"Image not found: {image_path}")
@@ -72,16 +75,56 @@ def canny_hough_demo(image_path='image.jpeg'):
             pt1 = (int(x0+1000*(-b)), int(y0+1000*(a)))
             pt2 = (int(x0-1000*(-b)), int(y0-1000*(a)))
             cv2.line(color, pt1, pt2, (0,0,255), 2)
-    plt.imshow(cv2.cvtColor(color, cv2.COLOR_BGR2RGB))
-    plt.title("Canny + Hough Line Detection")
-    plt.axis('off'); plt.show()
+    _show_or_save([color[:,:,::-1], edges], ["Hough Lines", "Canny Edges"], cols=2, out_name="canny_hough_demo.png", cmap=[None, 'gray'])
+
+
+# Utility to show or save depending on backend
+
+def _show_or_save(images, titles, cols=None, out_name="figure.png", cmap=None):
+    if not isinstance(images, (list, tuple)):
+        images = [images]
+    if not isinstance(titles, (list, tuple)):
+        titles = [titles]
+    n = len(images)
+    if cols is None:
+        cols = n
+    rows = int(np.ceil(n / cols))
+
+    # Normalize cmap to list per image
+    if cmap is None:
+        cmaps = [None]*n
+    elif isinstance(cmap, str):
+        cmaps = [cmap]*n
+    else:
+        cmaps = list(cmap) + [None]*max(0, n - len(cmap))
+
+    fig = plt.figure(figsize=(5*cols, 4*rows))
+    for i, (im, t) in enumerate(zip(images, titles), start=1):
+        ax = plt.subplot(rows, cols, i)
+        ax.imshow(im, cmap=cmaps[i-1])
+        ax.set_title(t)
+        ax.axis('off')
+    plt.tight_layout()
+
+    if matplotlib.get_backend().lower().startswith('agg'):
+        if SAVE_FIGS_WHEN_HEADLESS:
+            plt.savefig(out_name, dpi=150)
+            print(f"Saved figure to: {out_name}")
+        plt.close(fig)
+    else:
+        plt.show()
 
 
 if __name__ == '__main__':
-    # Quick smoke tests (update paths as needed)
-    # thresholding_demo('image.jpeg')
-    # thresholding_types_demo(r'E:/JAIN/CVIP/grayscale/cat.jpg')
-    # otsu_threshold_demo(r'E:/JAIN/CVIP/grayscale/cat.jpg')
-    # otsu_optimal_value_demo(r'E:/JAIN/CVIP/grayscale/cat.jpg')
-    # canny_hough_demo('image.jpeg')
+    # Define input paths here (update file names as needed)
+    # IMG_THRESH = 'seg_thresh_input.jpg'
+    # IMG_GRAY   = 'seg_gray_input.jpg'
+    # IMG_CANNY  = 'seg_canny_input.jpg'
+
+    # Run the desired demos
+    # thresholding_demo()
+    # thresholding_types_demo()
+    # otsu_threshold_demo()
+    # otsu_optimal_value_demo()
+    # canny_hough_demo()
     pass
