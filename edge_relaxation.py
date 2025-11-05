@@ -1,13 +1,20 @@
+import os
 import cv2 as cv
 import numpy as np
+import matplotlib
+
+# Switch to non-interactive backend when no display is available (Linux/WSL/headless)
+if not os.environ.get("DISPLAY") and os.name != "nt":
+    matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 
 # Edge relaxation and visualization
 
-def edge_relaxation(image_path="D:/Sugumar/actor.jpeg", lam=0.5, iters=12, thresh=0.5):
+def edge_relaxation(image_path="actor.jpg", lam=0.5, iters=12, thresh=0.5, save_output=True, out_prefix="edge_relaxation"):
     img = cv.imread(image_path)
     if img is None:
-        raise FileNotFoundError("Could not load image. Please check the path!")
+        raise FileNotFoundError(f"Could not load image: {image_path}. Please check the path!")
     gray = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
 
     blur = cv.GaussianBlur(gray, (5,5), 1.2)
@@ -32,7 +39,8 @@ def edge_relaxation(image_path="D:/Sugumar/actor.jpeg", lam=0.5, iters=12, thres
     final_P = relax(P0, lam=lam, iters=iters)
     edge_relaxed = (final_P > thresh).astype(np.uint8)*255
 
-    plt.figure(figsize=(12,8))
+    # Build figure
+    fig = plt.figure(figsize=(12,8))
     titles = ['Input', 'Sobel magnitude', 'Relaxed probability', 'Thresholded relaxed edges']
     images = [cv.cvtColor(img, cv.COLOR_BGR2RGB),
               cv.normalize(mag,None,0,255,cv.NORM_MINMAX).astype(np.uint8),
@@ -40,13 +48,29 @@ def edge_relaxation(image_path="D:/Sugumar/actor.jpeg", lam=0.5, iters=12, thres
               edge_relaxed]
 
     for i,(t,im) in enumerate(zip(titles,images)):
-        plt.subplot(2,2,i+1)
-        plt.imshow(im, cmap='gray')
-        plt.title(t)
-        plt.axis('off')
-    plt.tight_layout(); plt.show()
+        ax = plt.subplot(2,2,i+1)
+        ax.imshow(im, cmap='gray')
+        ax.set_title(t)
+        ax.axis('off')
+    plt.tight_layout()
+
+    # Show or save depending on backend
+    if matplotlib.get_backend().lower().startswith('agg'):
+        fig_path = f"{out_prefix}_figure.png"
+        plt.savefig(fig_path, dpi=150)
+        print(f"No GUI backend detected; saved visualization to: {fig_path}")
+        plt.close(fig)
+    else:
+        plt.show()
+
+    # Optionally save edge map
+    if save_output:
+        edge_path = f"{out_prefix}_edges.png"
+        cv.imwrite(edge_path, edge_relaxed)
+        print(f"Saved thresholded relaxed edges to: {edge_path}")
 
     return final_P, edge_relaxed
 
 if __name__ == "__main__":
+    # Update the image path as needed
     edge_relaxation()
