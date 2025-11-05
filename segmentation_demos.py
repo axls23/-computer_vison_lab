@@ -121,10 +121,13 @@ if __name__ == '__main__':
     # IMG_GRAY   = 'seg_gray_input.jpg'
     # IMG_CANNY  = 'seg_canny_input.jpg'
 
-    # Run the desired demos
-    # thresholding_demo()
-    # thresholding_types_demo()
-    # otsu_threshold_demo()
-    # otsu_optimal_value_demo()
-    # canny_hough_demo()
-    pass
+    # Run default demos so script produces output immediately
+    try:
+        thresholding_demo()
+        thresholding_types_demo()
+        otsu_threshold_demo()
+        otsu_optimal_value_demo()
+        canny_hough_demo()
+        print("All segmentation demos completed.")
+    except Exception as e:
+        print(f"Error: {e}")
